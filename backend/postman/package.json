@@ -1,0 +1,13 @@
+{
+  "name": "sigmint-postman",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Postman/Newman functional and load runs for the SigMint API",
+  "scripts": {
+    "newman:test": "newman run SignalDesk.postman_collection.json -e SignalDesk.postman_environment.json -r cli --iteration-count 1 --bail",
+    "newman:load": "newman run SignalDesk.postman_collection.json -e SignalDesk.postman_environment.json -r cli --iteration-count 50 --bail"
+  },
+  "devDependencies": {
+    "newman": "6.2.3"
+  }
+}

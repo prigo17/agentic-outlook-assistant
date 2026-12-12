@@ -1,0 +1,24 @@
+# MANUAL ONLY. Live evaluations through BamlLLMGateway.
+#
+# This config makes PAID LLM CALLS. Run it only with explicit approval, via
+# `npm run eval:real`. It is never part of CI. Provider and model come from the
+# environment (BAML_LLM_PROVIDER, BAML_LLM_MODEL, BAML_LLM_API_KEY).
+
+description: SigMint LLM surfaces (LIVE BAML provider, manual only)
+
+prompts:
+  - '{{operation}}'
+
+providers:
+  - id: file://providers/baml_provider.py
+    label: baml-llm-gateway
+
+defaultTest:
+  vars:
+    taxonomy_json: '["BILLING","BUG","FEATURE_REQUEST","SCHEDULING","SALES"]'
+    tone: professional
+  assert:
+    - type: python
+      value: file://assertions/checks.py:check_operation
+
+tests: file://datasets/emails.yaml

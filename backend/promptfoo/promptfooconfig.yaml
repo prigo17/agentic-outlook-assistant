@@ -1,0 +1,26 @@
+# PromptFoo evaluations for SigMint's LLM-driven surfaces, using the MOCK gateway.
+#
+# Runs through `npm run eval:mock` or `npm run eval:ci` (scripts/run-eval.mjs).
+# Makes no provider or network calls. Never reads or writes evaluation history.
+#
+# Only the LLM-driven operations are evaluated (classify, actions, reply, combined).
+# Named entity recognition is deterministic code and is covered by pytest instead.
+
+description: SigMint LLM surfaces (mock provider)
+
+prompts:
+  - '{{operation}}'
+
+providers:
+  - id: file://providers/mock_provider.py
+    label: mock-llm-gateway
+
+defaultTest:
+  vars:
+    taxonomy_json: '["BILLING","BUG","FEATURE_REQUEST","SCHEDULING","SALES"]'
+    tone: professional
+  assert:
+    - type: python
+      value: file://assertions/checks.py:check_operation
+
+tests: file://datasets/emails.yaml

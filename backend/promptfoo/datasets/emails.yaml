@@ -1,0 +1,62 @@
+# Synthetic, non-sensitive email cases for the LLM-driven surfaces.
+# Entities such as Acme Corp are plain text here; entity matching is deterministic
+# code, covered by pytest, and is not evaluated with an LLM.
+
+- description: Scheduling plus sales classification
+  vars:
+    operation: classify
+    email_text: |
+      Hi Priya,
+
+      Could we schedule a demo next week for our procurement team? Also, please send
+      pricing and a quote for 50 seats.
+
+      Thanks,
+      Dana
+    expected_labels_json: '["SCHEDULING","SALES"]'
+    unexpected_labels_json: '["BUG"]'
+
+- description: Bug report classification
+  vars:
+    operation: classify
+    email_text: |
+      The export button crashes with an error when I select more than 500 rows.
+      It started after last week's release.
+    expected_labels_json: '["BUG"]'
+    unexpected_labels_json: '["SALES"]'
+
+- description: Multi-entity email (combined actions and reply)
+  vars:
+    operation: combined
+    tone: friendly
+    email_text: |
+      Hi Jane,
+
+      Following up from our call with Acme Corp about SignalDesk.
+      Can you send the Acme renewal paperwork to Mark Lee by Friday?
+      I'll loop in our finance team on the invoice for PERSON-7 as well.
+
+      Cheers,
+      Tom
+    min_actions: 1
+    expected_action_terms_json: '["Acme","Mark Lee","PERSON-7"]'
+
+- description: Action extraction with a relative date phrase
+  vars:
+    operation: actions
+    email_text: |
+      Hi team,
+
+      Can you send the revised SOW by next
+      Tuesday? Thanks.
+    min_actions: 1
+    expected_when: next Tuesday
+
+- description: Empathetic reply to a frustrated customer
+  vars:
+    operation: reply
+    tone: empathetic
+    hints_json: '["Confirm the revised timeline"]'
+    email_text: |
+      I'm frustrated. The invoice was charged twice last month and nobody has
+      responded to my last two emails.

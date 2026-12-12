@@ -1,0 +1,15 @@
+{
+  "name": "sigmint-promptfoo-evals",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PromptFoo evaluations for the SigMint LLM-driven surfaces",
+  "type": "module",
+  "scripts": {
+    "eval:mock": "node scripts/run-eval.mjs mock",
+    "eval:ci": "node scripts/run-eval.mjs ci",
+    "eval:real": "node scripts/run-eval.mjs real"
+  },
+  "devDependencies": {
+    "promptfoo": "0.125.0"
+  }
+}

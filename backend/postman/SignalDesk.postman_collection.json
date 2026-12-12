@@ -1,0 +1,369 @@
+{
+  "info": {
+    "_postman_id": "3f1c9a52-7d4e-4b8a-9c21-6e0d5b7a8f10",
+    "name": "SigMint API",
+    "description": "Functional requests for the SigMint FastAPI service. Targets {{baseUrl}} from the environment file. Assertions check shapes, value types, catalog membership and value ranges only, never generated wording or the current date.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+          "pm.test(\"response content type is JSON\", () => {",
+          "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/application\\/json/);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"healthz returns exactly {status: ok}\", () => {",
+              "  pm.expect(pm.response.json()).to.deep.equal({ status: \"ok\" });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "description": "Liveness check. No gateway call.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/healthz",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "healthz"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Classify",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "const taxonomy = [\"BILLING\",\"BUG\",\"FEATURE_REQUEST\",\"SCHEDULING\",\"SALES\"];",
+              "pm.test(\"classification has labels array and scores object\", () => {",
+              "  pm.expect(body).to.have.all.keys(\"labels\", \"scores\");",
+              "  pm.expect(body.labels).to.be.an(\"array\");",
+              "  pm.expect(body.scores).to.be.an(\"object\");",
+              "});",
+              "pm.test(\"labels are unique taxonomy members, each with a score\", () => {",
+              "  pm.expect(new Set(body.labels).size).to.equal(body.labels.length);",
+              "  body.labels.forEach((label) => {",
+              "    pm.expect(taxonomy).to.include(label);",
+              "    pm.expect(body.scores).to.have.property(label);",
+              "  });",
+              "});",
+              "pm.test(\"scores keys are taxonomy members with numbers in [0, 1]\", () => {",
+              "  Object.keys(body.scores).forEach((key) => pm.expect(taxonomy).to.include(key));",
+              "  Object.values(body.scores).forEach((score) => {",
+              "    pm.expect(score).to.be.a(\"number\");",
+              "    pm.expect(score).to.be.within(0, 1);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "description": "Multi-label classification against the taxonomy.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"emailText\": \"Hi Jane,\\n\\nThanks for the quick call on Tuesday. Acme Corp is still waiting on the revised invoice for the SignalDesk Enterprise licence, and their finance team has flagged it as overdue.\\n\\nCould you send the corrected invoice by next Monday? I'll review the line items as soon as they arrive and confirm the purchase order.\\n\\nSeparately, it would be great to have a bulk export feature in SignalDesk. Could we book a 30-minute demo next week to walk through the roadmap?\\n\\nBest,\\nMarcus\\nAcme Corp\",\n  \"taxonomy\": [\n    \"BILLING\",\n    \"BUG\",\n    \"FEATURE_REQUEST\",\n    \"SCHEDULING\",\n    \"SALES\"\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/classify",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "classify"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "NER",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "const catalogIds = [\"ACC-001\",\"PROD-42\",\"PERSON-7\"];",
+              "pm.test(\"NER result is an array\", () => pm.expect(body).to.be.an(\"array\"));",
+              "pm.test(\"every match has the span shape and an ID from the supplied catalog\", () => {",
+              "  body.forEach((m) => {",
+              "    pm.expect(m).to.include.keys(\"match\", \"id\", \"type\", \"start\", \"end\");",
+              "    pm.expect(catalogIds).to.include(m.id);",
+              "    pm.expect(m.start).to.be.a(\"number\");",
+              "    pm.expect(m.end).to.be.a(\"number\");",
+              "    pm.expect(m.end).to.be.above(m.start);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "description": "Catalog-constrained entity matching. Deterministic, no gateway call.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"emailText\": \"Hi Jane,\\n\\nThanks for the quick call on Tuesday. Acme Corp is still waiting on the revised invoice for the SignalDesk Enterprise licence, and their finance team has flagged it as overdue.\\n\\nCould you send the corrected invoice by next Monday? I'll review the line items as soon as they arrive and confirm the purchase order.\\n\\nSeparately, it would be great to have a bulk export feature in SignalDesk. Could we book a 30-minute demo next week to walk through the roadmap?\\n\\nBest,\\nMarcus\\nAcme Corp\",\n  \"entities\": [\n    {\n      \"id\": \"ACC-001\",\n      \"name\": \"Acme Corp\",\n      \"type\": \"Account\"\n    },\n    {\n      \"id\": \"PROD-42\",\n      \"name\": \"SignalDesk\",\n      \"type\": \"Product\"\n    },\n    {\n      \"id\": \"PERSON-7\",\n      \"name\": \"Jane Doe\",\n      \"type\": \"Person\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/ner",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "ner"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Actions",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "const isoDate = /^\\d{4}-\\d{2}-\\d{2}$/;",
+              "pm.test(\"actions is an array of action items\", () => {",
+              "  pm.expect(body).to.be.an(\"array\");",
+              "  body.forEach((item) => pm.expect(item).to.have.all.keys(\"actor\", \"action\", \"when\", \"confidence\"));",
+              "});",
+              "pm.test(\"actor and action are non-blank strings\", () => {",
+              "  body.forEach((item) => {",
+              "    pm.expect(item.actor).to.be.a(\"string\");",
+              "    pm.expect(item.actor.trim()).to.not.be.empty;",
+              "    pm.expect(item.action).to.be.a(\"string\");",
+              "    pm.expect(item.action.trim()).to.not.be.empty;",
+              "  });",
+              "});",
+              "pm.test(\"when is null or a yyyy-mm-dd string (value not asserted)\", () => {",
+              "  body.forEach((item) => pm.expect(item.when === null || isoDate.test(item.when)).to.be.true);",
+              "});",
+              "pm.test(\"confidence is a number within [0, 1]\", () => {",
+              "  body.forEach((item) => {",
+              "    pm.expect(item.confidence).to.be.a(\"number\");",
+              "    pm.expect(item.confidence).to.be.within(0, 1);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "description": "Action item extraction.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"emailText\": \"Hi Jane,\\n\\nThanks for the quick call on Tuesday. Acme Corp is still waiting on the revised invoice for the SignalDesk Enterprise licence, and their finance team has flagged it as overdue.\\n\\nCould you send the corrected invoice by next Monday? I'll review the line items as soon as they arrive and confirm the purchase order.\\n\\nSeparately, it would be great to have a bulk export feature in SignalDesk. Could we book a 30-minute demo next week to walk through the roadmap?\\n\\nBest,\\nMarcus\\nAcme Corp\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/actions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "actions"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Reply suggest",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test(\"reply has a single non-blank text string\", () => {",
+              "  pm.expect(body).to.have.all.keys(\"text\");",
+              "  pm.expect(body.text).to.be.a(\"string\");",
+              "  pm.expect(body.text.trim()).to.not.be.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "description": "Draft reply in the requested tone.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"emailText\": \"Hi Jane,\\n\\nThanks for the quick call on Tuesday. Acme Corp is still waiting on the revised invoice for the SignalDesk Enterprise licence, and their finance team has flagged it as overdue.\\n\\nCould you send the corrected invoice by next Monday? I'll review the line items as soon as they arrive and confirm the purchase order.\\n\\nSeparately, it would be great to have a bulk export feature in SignalDesk. Could we book a 30-minute demo next week to walk through the roadmap?\\n\\nBest,\\nMarcus\\nAcme Corp\",\n  \"tone\": \"friendly\",\n  \"hints\": [\n    \"Confirm the revised invoice date\",\n    \"Propose a 30-minute demo next week\"\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/reply/suggest",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "reply",
+            "suggest"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Analyze",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "const taxonomy = [\"BILLING\",\"BUG\",\"FEATURE_REQUEST\",\"SCHEDULING\",\"SALES\"];",
+              "const catalogIds = [\"ACC-001\",\"PROD-42\",\"PERSON-7\"];",
+              "const isoDate = /^\\d{4}-\\d{2}-\\d{2}$/;",
+              "pm.test(\"analyze contains classification, entities, actions and reply\", () => {",
+              "  pm.expect(body).to.have.all.keys(\"classification\", \"entities\", \"actions\", \"reply\");",
+              "});",
+              "pm.test(\"classification has labels array and numeric scores\", () => {",
+              "  pm.expect(body.classification.labels).to.be.an(\"array\");",
+              "  body.classification.labels.forEach((label) => pm.expect(taxonomy).to.include(label));",
+              "  Object.values(body.classification.scores).forEach((score) => {",
+              "    pm.expect(score).to.be.within(0, 1);",
+              "  });",
+              "});",
+              "pm.test(\"entities are span objects with catalog IDs\", () => {",
+              "  pm.expect(body.entities).to.be.an(\"array\");",
+              "  body.entities.forEach((m) => {",
+              "    pm.expect(m).to.include.keys(\"match\", \"id\", \"type\", \"start\", \"end\");",
+              "    pm.expect(catalogIds).to.include(m.id);",
+              "  });",
+              "});",
+              "pm.test(\"actions have actor, action, when and confidence in [0, 1]\", () => {",
+              "  pm.expect(body.actions).to.be.an(\"array\");",
+              "  body.actions.forEach((item) => {",
+              "    pm.expect(item).to.have.all.keys(\"actor\", \"action\", \"when\", \"confidence\");",
+              "    pm.expect(item.actor.trim()).to.not.be.empty;",
+              "    pm.expect(item.action.trim()).to.not.be.empty;",
+              "    pm.expect(item.when === null || isoDate.test(item.when)).to.be.true;",
+              "    pm.expect(item.confidence).to.be.within(0, 1);",
+              "  });",
+              "});",
+              "pm.test(\"reply echoes the requested tone and has non-blank text\", () => {",
+              "  pm.expect(body.reply).to.have.all.keys(\"tone\", \"text\");",
+              "  pm.expect(body.reply.tone).to.equal(\"professional\");",
+              "  pm.expect(body.reply.text.trim()).to.not.be.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "description": "End-to-end: classification, entities, actions and reply in one call.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"emailText\": \"Hi Jane,\\n\\nThanks for the quick call on Tuesday. Acme Corp is still waiting on the revised invoice for the SignalDesk Enterprise licence, and their finance team has flagged it as overdue.\\n\\nCould you send the corrected invoice by next Monday? I'll review the line items as soon as they arrive and confirm the purchase order.\\n\\nSeparately, it would be great to have a bulk export feature in SignalDesk. Could we book a 30-minute demo next week to walk through the roadmap?\\n\\nBest,\\nMarcus\\nAcme Corp\",\n  \"tone\": \"professional\",\n  \"taxonomy\": [\n    \"BILLING\",\n    \"BUG\",\n    \"FEATURE_REQUEST\",\n    \"SCHEDULING\",\n    \"SALES\"\n  ],\n  \"entities\": [\n    {\n      \"id\": \"ACC-001\",\n      \"name\": \"Acme Corp\",\n      \"type\": \"Account\"\n    },\n    {\n      \"id\": \"PROD-42\",\n      \"name\": \"SignalDesk\",\n      \"type\": \"Product\"\n    },\n    {\n      \"id\": \"PERSON-7\",\n      \"name\": \"Jane Doe\",\n      \"type\": \"Person\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/analyze",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "analyze"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}
